@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 production.db
 .env
+node_modules/
+.netlify/
