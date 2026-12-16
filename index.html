@@ -1,12 +1,12 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Production Monitoring</title>
+    <title>Production Monitoring | ProdTrack</title>
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='style.css') }}">
@@ -25,27 +25,53 @@
 
         <h2>ProdTrack</h2>
 
-        <form method="POST">
+        <form method="POST" action="{{ url_for('production') }}">
 
-            <label>Production Date:</label>
-            <input type="date" name="productionDate"
-                   value="{{ production_date or '' }}" required>
+            <label for="productionDate">Production Date:</label>
+            <input
+                type="date"
+                id="productionDate"
+                name="productionDate"
+                value="{{ production_date or '' }}"
+                required
+            >
 
-            <label>Product Name:</label>
-            <input type="text" name="productName"
-                   value="{{ name }}" required>
+            <label for="productName">Product Name:</label>
+            <input
+                type="text"
+                id="productName"
+                name="productName"
+                value="{{ name or '' }}"
+                placeholder="Enter product name"
+                required
+            >
 
-            <label>Total Units Produced:</label>
-            <input type="number" name="totalProduced"
-                   value="{{ total }}" min="0" required>
+            <label for="totalProduced">Total Units Produced:</label>
+            <input
+                type="number"
+                id="totalProduced"
+                name="totalProduced"
+                value="{{ total if total is not none else 0 }}"
+                min="0"
+                required
+            >
 
-            <label>Defective Products:</label>
-            <input type="number" name="defective"
-                   value="{{ defective }}" min="0" required>
+            <label for="defective">Defective Products:</label>
+            <input
+                type="number"
+                id="defective"
+                name="defective"
+                value="{{ defective if defective is not none else 0 }}"
+                min="0"
+                required
+            >
 
-            <label>Production Remarks:</label>
-            <textarea name="remarks"
-                      placeholder="Enter production remarks..."></textarea>
+            <label for="remarks">Production Remarks:</label>
+            <textarea
+                id="remarks"
+                name="remarks"
+                placeholder="Enter production remarks..."
+            >{{ remarks or '' }}</textarea>
 
             <button type="submit">
                 Save Production Record
@@ -67,35 +93,36 @@
 
         <div class="card">
             <h3>Product Name</h3>
-            <p class="product-name">{{ name }}</p>
+            <p class="product-name">{{ name or 'No product yet' }}</p>
         </div>
 
         <div class="card">
             <h3>Total Units Produced</h3>
-            <p>{{ "{:,}".format(total) }}</p>
+            <p>{{ "{:,}".format(total|int) }}</p>
         </div>
 
         <div class="card">
             <h3>Defective Products</h3>
-            <p>{{ "{:,}".format(defective) }}</p>
+            <p>{{ "{:,}".format(defective|int) }}</p>
         </div>
 
         <div class="card">
             <h3>Good Products</h3>
-            <p>{{ "{:,}".format(good) }}</p>
+            <p>{{ "{:,}".format(good|int) }}</p>
         </div>
 
         <div class="card achievement">
 
             <h3>Production Achievement</h3>
 
-            <p>{{ "%.2f"|format(achievement) }}%</p>
+            <p>{{ "%.2f"|format(achievement|float) }}%</p>
 
             <div class="progress">
-                <div class="progress-bar"
-                     id="production-progress"
-                     data-achievement="{{ achievement }}">
-                </div>
+                <div
+                    class="progress-bar"
+                    id="production-progress"
+                    data-achievement="{{ achievement|float }}"
+                ></div>
             </div>
 
         </div>
@@ -125,22 +152,25 @@
             <tbody>
 
                 {% for record in records %}
+
                 <tr>
                     <td>{{ loop.index }}</td>
                     <td>{{ record.production_date }}</td>
                     <td>{{ record.product_name }}</td>
-                    <td>{{ record.total }}</td>
-                    <td>{{ record.defective }}</td>
-                    <td>{{ record.good }}</td>
-                    <td>{{ record.remarks }}</td>
+                    <td>{{ "{:,}".format(record.total|int) }}</td>
+                    <td>{{ "{:,}".format(record.defective|int) }}</td>
+                    <td>{{ "{:,}".format(record.good|int) }}</td>
+                    <td>{{ record.remarks or '-' }}</td>
                 </tr>
 
                 {% else %}
+
                 <tr>
                     <td colspan="7">
                         No production records available yet.
                     </td>
                 </tr>
+
                 {% endfor %}
 
             </tbody>
@@ -163,11 +193,15 @@
     const progressBar =
         document.getElementById("production-progress");
 
-    const achievement =
-        parseFloat(progressBar.dataset.achievement) || 0;
+    if (progressBar) {
 
-    progressBar.style.width =
-        Math.min(Math.max(achievement, 0), 100) + "%";
+        const achievement =
+            parseFloat(progressBar.dataset.achievement) || 0;
+
+        progressBar.style.width =
+            Math.min(Math.max(achievement, 0), 100) + "%";
+
+    }
 
 </script>
 
