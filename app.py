@@ -1,61 +1,89 @@
 
-from flask import Flask, render_template, request, redirect, url_for
+import os
 import sqlite3
+from flask import Flask, render_template, request, redirect, url_for
 
 app = Flask(__name__)
 
-DATABASE = "production.db"
+# DATABASE CONFIGURATION
+app.instance_path = os.path.abspath(app.instance_path)
+os.makedirs(app.instance_path, exist_ok=True)
+
+DATABASE = os.environ.get(
+    "DATABASE_PATH",
+    os.path.join(app.instance_path, "production.db")
+)
+
+
+# DATABASE CONNECTION
+def get_db_connection():
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 # CREATE DATABASE AND TABLE
 def init_db():
-    conn = sqlite3.connect(DATABASE)
+    conn = get_db_connection()
 
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS production_records (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            production_date TEXT NOT NULL,
-            product_name TEXT NOT NULL,
-            total INTEGER NOT NULL,
-            defective INTEGER NOT NULL,
-            good INTEGER NOT NULL,
-            achievement REAL NOT NULL,
-            remarks TEXT
-        )
-    """)
+    try:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS production_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                production_date TEXT NOT NULL,
+                product_name TEXT NOT NULL,
+                total INTEGER NOT NULL,
+                defective INTEGER NOT NULL,
+                good INTEGER NOT NULL,
+                achievement REAL NOT NULL,
+                remarks TEXT
+            )
+        """)
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
 
 # GET PRODUCTION HISTORY
 def get_records():
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
+    conn = get_db_connection()
 
-    records = conn.execute("""
-        SELECT * FROM production_records
-        ORDER BY id DESC
-    """).fetchall()
+    try:
+        records = conn.execute("""
+            SELECT * FROM production_records
+            ORDER BY id DESC
+        """).fetchall()
 
-    conn.close()
-    return records
+        return records
+    finally:
+        conn.close()
+
+
+# GET LATEST PRODUCTION RECORD
+def get_latest_record():
+    conn = get_db_connection()
+
+    try:
+        latest = conn.execute("""
+            SELECT * FROM production_records
+            ORDER BY id DESC
+            LIMIT 1
+        """).fetchone()
+
+        return latest
+    finally:
+        conn.close()
 
 
 # MAIN PRODUCTION PAGE
 @app.route("/", methods=["GET", "POST"])
 def production():
 
-    name = ""
-    total = 0
-    defective = 0
-    production_date = ""
-    remarks = ""
-
     if request.method == "POST":
 
         name = request.form.get("productName", "").strip()
-        production_date = request.form.get("productionDate", "")
+        production_date = request.form.get("productionDate", "").strip()
         remarks = request.form.get("remarks", "").strip()
 
         try:
@@ -64,8 +92,8 @@ def production():
 
             # INPUT VALIDATION
             if (
-                name == ""
-                or production_date == ""
+                not name
+                or not production_date
                 or total < 0
                 or defective < 0
                 or defective > total
@@ -78,58 +106,58 @@ def production():
                 "index.html",
                 error="Please enter valid production information.",
                 name=name,
-                total=total,
-                defective=defective,
+                total=request.form.get("totalProduced", ""),
+                defective=request.form.get("defective", ""),
                 good=0,
                 achievement=0,
                 production_date=production_date,
                 remarks=remarks,
                 records=get_records()
-            )
+            ), 400
 
         # CALCULATIONS
         good = total - defective
 
         if total > 0:
-            achievement = (good / total) * 100
+            achievement = round((good / total) * 100, 2)
         else:
             achievement = 0
 
         # SAVE PRODUCTION RECORD
-        conn = sqlite3.connect(DATABASE)
+        conn = get_db_connection()
 
-        conn.execute("""
-            INSERT INTO production_records
-            (production_date, product_name, total,
-             defective, good, achievement, remarks)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (
-            production_date,
-            name,
-            total,
-            defective,
-            good,
-            round(achievement, 2),
-            remarks
-        ))
+        try:
+            conn.execute("""
+                INSERT INTO production_records
+                (
+                    production_date,
+                    product_name,
+                    total,
+                    defective,
+                    good,
+                    achievement,
+                    remarks
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                production_date,
+                name,
+                total,
+                defective,
+                good,
+                achievement,
+                remarks
+            ))
 
-        conn.commit()
-        conn.close()
+            conn.commit()
+        finally:
+            conn.close()
 
         # REDIRECT AFTER SAVING
         return redirect(url_for("production"))
 
     # DISPLAY LATEST PRODUCTION RECORD
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
-
-    latest = conn.execute("""
-        SELECT * FROM production_records
-        ORDER BY id DESC
-        LIMIT 1
-    """).fetchone()
-
-    conn.close()
+    latest = get_latest_record()
 
     if latest:
         name = latest["product_name"]
@@ -137,21 +165,26 @@ def production():
         defective = latest["defective"]
         production_date = latest["production_date"]
         remarks = latest["remarks"] or ""
+        good = latest["good"]
+        achievement = latest["achievement"]
 
-    good = total - defective
-
-    if total > 0:
-        achievement = (good / total) * 100
     else:
+        name = ""
+        total = 0
+        defective = 0
+        production_date = ""
+        remarks = ""
+        good = 0
         achievement = 0
 
+    # DISPLAY PAGE
     return render_template(
         "index.html",
         name=name,
         total=total,
         defective=defective,
         good=good,
-        achievement=round(achievement, 2),
+        achievement=achievement,
         production_date=production_date,
         remarks=remarks,
         records=get_records(),
@@ -159,9 +192,14 @@ def production():
     )
 
 
-# Initialize database
+# INITIALIZE DATABASE
 init_db()
 
-# Run locally
+
+# RUN APPLICATION LOCALLY
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", 5000)),
+        debug=False
+    )
