@@ -8,8 +8,7 @@
 
     <title>Production Monitoring | ProdTrack</title>
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="./style.css">
 </head>
 
 <body>
@@ -25,14 +24,13 @@
 
         <h2>ProdTrack</h2>
 
-        <form method="POST" action="{{ url_for('production') }}">
+        <form id="production-form" method="post" action="/api/production">
 
             <label for="productionDate">Production Date:</label>
             <input
                 type="date"
                 id="productionDate"
                 name="productionDate"
-                value="{{ production_date or '' }}"
                 required
             >
 
@@ -41,7 +39,7 @@
                 type="text"
                 id="productName"
                 name="productName"
-                value="{{ name or '' }}"
+                maxlength="200"
                 placeholder="Enter product name"
                 required
             >
@@ -51,8 +49,9 @@
                 type="number"
                 id="totalProduced"
                 name="totalProduced"
-                value="{{ total if total is not none else 0 }}"
+                value="0"
                 min="0"
+                max="2147483647"
                 required
             >
 
@@ -61,8 +60,9 @@
                 type="number"
                 id="defective"
                 name="defective"
-                value="{{ defective if defective is not none else 0 }}"
+                value="0"
                 min="0"
+                max="2147483647"
                 required
             >
 
@@ -70,18 +70,19 @@
             <textarea
                 id="remarks"
                 name="remarks"
+                maxlength="2000"
                 placeholder="Enter production remarks..."
-            >{{ remarks or '' }}</textarea>
+            ></textarea>
 
-            <button type="submit">
+            <button type="submit" disabled>
                 Save Production Record
             </button>
 
         </form>
 
-        {% if error %}
-            <p class="error">{{ error }}</p>
-        {% endif %}
+        <p id="production-error" class="error" role="alert" hidden></p>
+        <p id="production-status" class="status" role="status" hidden></p>
+        <noscript>Enable JavaScript to load and save production records.</noscript>
 
     </div>
 
@@ -93,36 +94,32 @@
 
         <div class="card">
             <h3>Product Name</h3>
-            <p class="product-name">{{ name or 'No product yet' }}</p>
+            <p class="product-name" id="summary-product">—</p>
         </div>
 
         <div class="card">
             <h3>Total Units Produced</h3>
-            <p>{{ "{:,}".format(total|int) }}</p>
+            <p id="summary-total">—</p>
         </div>
 
         <div class="card">
             <h3>Defective Products</h3>
-            <p>{{ "{:,}".format(defective|int) }}</p>
+            <p id="summary-defective">—</p>
         </div>
 
         <div class="card">
             <h3>Good Products</h3>
-            <p>{{ "{:,}".format(good|int) }}</p>
+            <p id="summary-good">—</p>
         </div>
 
         <div class="card achievement">
 
             <h3>Production Achievement</h3>
 
-            <p>{{ "%.2f"|format(achievement|float) }}%</p>
+            <p id="summary-achievement">—</p>
 
-            <div class="progress">
-                <div
-                    class="progress-bar"
-                    id="production-progress"
-                    data-achievement="{{ achievement|float }}"
-                ></div>
+            <div class="progress" role="progressbar" aria-label="Production achievement" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar" id="production-progress"></div>
             </div>
 
         </div>
@@ -149,30 +146,10 @@
                 </tr>
             </thead>
 
-            <tbody>
-
-                {% for record in records %}
-
+            <tbody id="production-history">
                 <tr>
-                    <td>{{ loop.index }}</td>
-                    <td>{{ record.production_date }}</td>
-                    <td>{{ record.product_name }}</td>
-                    <td>{{ "{:,}".format(record.total|int) }}</td>
-                    <td>{{ "{:,}".format(record.defective|int) }}</td>
-                    <td>{{ "{:,}".format(record.good|int) }}</td>
-                    <td>{{ record.remarks or '-' }}</td>
+                    <td colspan="7">Loading production history…</td>
                 </tr>
-
-                {% else %}
-
-                <tr>
-                    <td colspan="7">
-                        No production records available yet.
-                    </td>
-                </tr>
-
-                {% endfor %}
-
             </tbody>
 
         </table>
@@ -187,23 +164,7 @@
 </footer>
 
 
-<!-- PRODUCTION PROGRESS BAR -->
-<script>
-
-    const progressBar =
-        document.getElementById("production-progress");
-
-    if (progressBar) {
-
-        const achievement =
-            parseFloat(progressBar.dataset.achievement) || 0;
-
-        progressBar.style.width =
-            Math.min(Math.max(achievement, 0), 100) + "%";
-
-    }
-
-</script>
+<script src="./production.js" type="module"></script>
 
 </body>
 </html>
